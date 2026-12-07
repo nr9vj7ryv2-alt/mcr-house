@@ -26,6 +26,14 @@
       animation: none; transform: none;
     }
     .activity-carousel__track details { margin-top: .85rem; }
+    .activity-carousel--pilot .activity-carousel__track { scrollbar-width: none; padding: 1rem; grid-auto-columns: min(78%, 17rem); gap: 1.25rem; }
+    .activity-carousel--pilot .activity-carousel__track::-webkit-scrollbar { display: none; }
+    .activity-carousel--pilot article:hover, .activity-carousel--pilot article:focus-within { outline: 2px solid currentColor; box-shadow: 0 4px 12px #0003; }
+    @media (prefers-reduced-motion: no-preference) {
+      body:not(.reduce-motion) .activity-carousel--pilot article { transition: scale .18s ease; }
+      body:not(.reduce-motion) .activity-carousel--pilot article:hover,
+      body:not(.reduce-motion) .activity-carousel--pilot article:focus-within { scale: 1.04; }
+    }
     .activity-carousel__track summary { cursor: pointer; font-weight: 600; padding-block: .5rem; }
     .activity-carousel__track img { display: block; max-width: 90%; margin-inline: auto; }
     .activity-carousel :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
@@ -695,6 +703,8 @@
           if (!group.length) continue;
           const carousel = document.createElement("section");
           carousel.className = "activity-carousel";
+          const pilot = id === "painting-and-color";
+          if (pilot) carousel.classList.add("activity-carousel--pilot");
           carousel.setAttribute("aria-labelledby", id + "-heading");
           carousel.innerHTML = `
             <div class="activity-carousel__header">
@@ -710,6 +720,7 @@
           carousel.querySelector("h2").textContent = title;
           const track = carousel.querySelector(".activity-carousel__track");
           const playback = carousel.querySelector("[data-playback]");
+          if (pilot) playback.hidden = true;
           for (const [selector, label] of [["[data-previous]", "Previous"], ["[data-next]", "Next"]]) {
             const button = carousel.querySelector(selector);
             button.setAttribute("aria-label", label + " activity in " + title);
@@ -719,6 +730,25 @@
           // Insert both rows in their intended order before moving the original cards.
           grid.insertBefore(carousel, insertionPoint?.parentElement === grid ? insertionPoint : grid.lastElementChild);
           for (const card of group) {
+            if (pilot) {
+              const heading = card.querySelector("h2");
+              const details = document.createElement("details");
+              const summary = document.createElement("summary");
+              summary.textContent = heading.textContent;
+              heading.remove();
+              const age = card.querySelector("p");
+              details.append(summary, ...card.childNodes);
+              if (age) {
+                const ageLabel = document.createElement("span");
+                ageLabel.style.display = "block";
+                ageLabel.textContent = age.textContent;
+                summary.append(ageLabel);
+                age.remove();
+              }
+              card.append(details);
+              track.append(card);
+              continue;
+            }
             const materials = [...card.children].find(child =>
               child.tagName === "H3" && child.textContent.trim() === "What you’ll need");
             if (materials) {
@@ -747,7 +777,7 @@
             const rect = track.getBoundingClientRect();
             const start = group[0].getBoundingClientRect().left;
             const positions = [...new Set(group.map(card =>
-              Math.min(max, Math.round(card.getBoundingClientRect().left - start))))];
+              Math.min(max, pilot ? card.offsetLeft - group[0].offsetLeft : Math.round(card.getBoundingClientRect().left - start))))];
             const next = direction > 0
               ? positions.find(position => position > current + 2) ?? 0
               : positions.slice().reverse().find(position => position < current - 2) ?? max;
@@ -800,7 +830,7 @@
             document.body.classList.toggle("reduce-motion", reducedMotion());
             updatePlayback();
           });
-          window.setInterval(() => {
+          if (!pilot) window.setInterval(() => {
             const rect = track.getBoundingClientRect();
             if (paused || reducedMotion() || document.hidden || hovering || interacting ||
                 carousel.contains(document.activeElement) || track.querySelector("details[open]") ||
